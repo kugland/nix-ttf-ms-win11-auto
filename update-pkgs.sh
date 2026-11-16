@@ -40,7 +40,7 @@ get_output_hash() {
     local build_output
     local result
     set +e
-    build_output="$(nix build "path:.#$pkg" --json --no-link 2>&1)"
+    build_output="$(nix build "path:.#$pkg" --no-eval-cache --json --no-link 2>&1)"
     result=$?
     set -e
 
@@ -123,7 +123,7 @@ extract_font_names_from_pkg() {
 	local pkg="$1"
 	declare -a font_names=()
 	echo "🟢 $pkg: Extracting font names..."
-	OUTPATH=$(nix build path:.#$pkg --no-link --print-out-paths)
+	OUTPATH=$(nix build "path:.#$pkg" --no-eval-cache --no-link --print-out-paths)
 	while read fontfile; do
 		font_name="$(python3 -c "from sys import argv; import fontforge; font = fontforge.open(argv[1]); print(font.familyname)" "${fontfile}" 2>/dev/null)"
 		font_names+=("$font_name")
