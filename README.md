@@ -75,6 +75,21 @@ Then, somewhere in your configuration, add the overlay:
 
 And *voi-là*, the packages are all available under `pkgs`.
 
+The overlay builds the fonts from your own `pkgs`, so it does not instantiate
+a second copy of nixpkgs. The fonts are licensed as `unfree`, though, so your
+nixpkgs must allow them, either with `nixpkgs.config.allowUnfree = true` or
+with an `allowUnfreePredicate` that accepts their names:
+
+```nix
+{lib, ...}: {
+  nixpkgs.config.allowUnfreePredicate = pkg:
+    lib.hasPrefix "ttf-ms-win11-" (lib.getName pkg);
+}
+```
+
+(Before this was changed, the overlay used its own nixpkgs with `allowUnfree`
+set, so it worked without this setting.)
+
 
 ## Available packages and fonts
 

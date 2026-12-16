@@ -15,8 +15,11 @@
     {
       imports = [
         inputs.devshell.flakeModule
-        inputs.flake-parts.flakeModules.easyOverlay
       ];
+      # Built from the consumer's package set, so applying the overlay does
+      # not instantiate another nixpkgs. The fonts are unfree; the consumer's
+      # nixpkgs must allow them.
+      flake.overlays.default = final: _prev: import ./packages.nix {pkgs = final;};
       systems = [
         "i686-linux"
         "x86_64-linux"
@@ -27,7 +30,6 @@
       perSystem = {
         pkgs,
         system,
-        config,
         ...
       }: {
         _module.args.pkgs = import nixpkgs {
@@ -35,33 +37,9 @@
           config.allowUnfree = true;
         };
         packages = let
-          allPackages =
-            pkgs.lib.mapAttrs' (jsonFileName: _: let
-              pkgName = pkgs.lib.removeSuffix ".json" jsonFileName;
-              pkgData = builtins.fromJSON (builtins.readFile ./pkgs/${jsonFileName});
-            in {
-              name = pkgName;
-              value = (import ./mkPackage.nix) {
-                inherit pkgs pkgName;
-                inherit (pkgData) archive files iso outputHash parentDir version;
-              };
-            })
-            (builtins.readDir ./pkgs);
+          fonts = import ./packages.nix {inherit pkgs;};
         in
-          allPackages
-          // rec {
-            ttf-ms-win11-auto-all = pkgs.symlinkJoin {
-              name = "ttf-ms-win11-auto-all";
-              paths = pkgs.lib.attrValues allPackages;
-            };
-            default = ttf-ms-win11-auto-all;
-          };
-        overlayAttrs = builtins.listToAttrs (
-          map (pkgName: {
-            name = pkgName;
-            value = config.packages.${pkgName};
-          }) (pkgs.lib.attrNames config.packages)
-        );
+          fonts // {default = fonts.ttf-ms-win11-auto-all;};
         devshells.default = {
           commands = [
             {
