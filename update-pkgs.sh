@@ -120,12 +120,25 @@ update_from_repo() {
     parallel --halt now,fail=1 --line-buffer update_pkg "$repo" {} ::: "${packages[@]}"
 }
 
+# ttf-ms-win11-auto-all extracts the files of every package, so recompute its
+# output hash after updating them.
+update_all_package() {
+    echo "⌛ ttf-ms-win11-auto-all: Calculating output hash, please wait..."
+    echo '{"outputHash": ""}' >all.json
+    local output_hash
+    output_hash="$(get_output_hash ttf-ms-win11-auto-all)"
+    jq -n --arg outputHash "$output_hash" '{outputHash: $outputHash}' >all.json.tmp
+    mv all.json.tmp all.json
+    echo "✅ ttf-ms-win11-auto-all: Updated output hash."
+}
+
 update_all() {
     for repo in "${REPOS[@]}"; do
         clone_repo "$repo"
         update_from_repo "$repo"
 		extract_names
     done
+    update_all_package
 }
 
 extract_font_names_from_pkg() {

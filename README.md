@@ -93,8 +93,11 @@ set, so it worked without this setting.)
 
 ## Available packages and fonts
 
-We provide the package `ttf-ms-win11-auto-all`, a `symlinkJoin` of all packages
-in this flake, as well as individual packages for each font group.
+We provide individual packages for each font group, as well as the package
+`ttf-ms-win11-auto-all`, which contains the fonts of all of them. It is built
+on its own, in a single pass over the installation media, so installing it
+does not build the individual packages. Its fonts are copies, not links to the
+individual packages, so installing both stores them twice.
 
 The available packages (other than `ttf-ms-win11-auto-all`) and the fonts they
 provide are as follows:

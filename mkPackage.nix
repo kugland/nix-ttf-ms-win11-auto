@@ -3,10 +3,8 @@
   lib ? pkgs.lib,
   pkgName,
   version,
-  iso,
-  archive,
-  parentDir,
-  files,
+  # List of {iso, archive, parentDir, files}; each ISO is mounted once.
+  sources,
   outputHash ? "",
   ...
 }:
@@ -32,18 +30,23 @@ pkgs.vmTools.runInLinuxVM
     ip link set dev eth0 up
     dhcpcd eth0
 
-    mkdir -p mnt/http
-    httpdirfs --single-file-mode ${lib.escapeShellArgs [iso]} mnt/http
-
-    # Mount the ISO
     ${pkgs.kmod}/bin/modprobe udf
-    mknod /dev/loop0 b 7 0
-    mkdir -p mnt/iso
-    mount -o loop mnt/http/*.iso mnt/iso
-    ARCHIVE_PATH="$(pwd)/mnt/iso/${archive}"
-
-    # Extract fonts from the WIM
     mkdir -p $out/share/fonts/truetype
-    cd $out/share/fonts/truetype
-    7z e -aoa "$ARCHIVE_PATH" ${lib.escapeShellArgs (map (file: "${parentDir}${file}") files)}
+    ${lib.concatStrings (lib.imap0 (i: {
+        iso,
+        archive,
+        parentDir,
+        files,
+        ...
+      }: ''
+        # Mount the ISO
+        mkdir -p mnt/http${toString i} mnt/iso${toString i}
+        httpdirfs --single-file-mode ${lib.escapeShellArgs [iso]} mnt/http${toString i}
+        [ -e /dev/loop${toString i} ] || mknod /dev/loop${toString i} b 7 ${toString i}
+        mount -o loop mnt/http${toString i}/*.iso mnt/iso${toString i}
+
+        # Extract fonts from the archive
+        7z e -aoa -o"$out/share/fonts/truetype" "mnt/iso${toString i}/${archive}" ${lib.escapeShellArgs (map (file: "${parentDir}${file}") files)}
+      '')
+      sources)}
   '')
