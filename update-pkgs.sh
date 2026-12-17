@@ -47,7 +47,14 @@ get_output_hash() {
     if [[ $result -eq 0 ]]; then
         nix hash path "$(jq -r '.[0].outputs.out' <<<"$build_output")"
     else
-        sed -Ene '/^[[:blank:]]+got:[[:blank:]]+(sha256-.{44})$/{s//\1/;p}' <<<"$build_output"
+        local hash
+        hash="$(sed -Ene '/^[[:blank:]]+got:[[:blank:]]+(sha256-.{44})$/{s//\1/;p}' <<<"$build_output")"
+        if [[ -z $hash ]]; then
+            echo "❌ $pkg: Build failed without reporting an output hash:" >&2
+            tail -n 20 <<<"$build_output" >&2
+            return 1
+        fi
+        echo "$hash"
     fi
 }
 export -f get_output_hash
@@ -71,8 +78,9 @@ update_pkg() {
         _package() {
             echo "🟢 $pkg: Updating package to version $version..."
 			local files=( "$@" )
-            local current_version="$(get_pkg_prop "$pkg" version || echo "")"
-            local current_output_hash="$(get_pkg_prop "$pkg" outputHash || echo "")"
+            local current_version current_output_hash
+            current_version="$(get_pkg_prop "$pkg" version || echo "")"
+            current_output_hash="$(get_pkg_prop "$pkg" outputHash || echo "")"
             if [ "$current_version" == "$version" ] && [ "$current_output_hash" != "" ]; then
                 echo "✅ Package '$pkg' is up to date (version $version). Skipping."
                 return
@@ -92,7 +100,8 @@ update_pkg() {
                 --arg parent_dir "$parent_dir" \
                 --argjson files "$(printf '%s\n' "${files[@]}" | sort | jq -R . | jq -s .)"
             echo "⌛ $pkg: Calculating output hash for package, please wait..."
-            local output_hash=$(get_output_hash "$pkg")
+            local output_hash
+            output_hash="$(get_output_hash "$pkg")" || return 1
             update_json "$pkg" 'setpath(["outputHash"]; $outputHash)' \
                 --arg outputHash "$output_hash"
             echo "✅ $pkg: Updated package to version $version."
@@ -104,9 +113,9 @@ export -f update_pkg
 
 update_from_repo() {
     local repo="$1"
-    packages=($(
+    mapfile -t packages < <(
         sed -Ene 's/^[[:blank:]]*package_(ttf-ms-win11-[^[:blank:]]+)[[:blank:]]*\(\)[[:blank:]]*\{?$/\1/p' "upstream/$repo/PKGBUILD"
-    ))
+    )
 
     parallel --halt now,fail=1 --line-buffer update_pkg "$repo" {} ::: "${packages[@]}"
 }
@@ -135,7 +144,7 @@ extract_font_names_from_pkg() {
 export -f extract_font_names_from_pkg
 
 extract_names() {
-    all_pkgs=( $(cd pkgs && ls | sed 's/\.json$//' | sort) )
+    mapfile -t all_pkgs < <(cd pkgs && ls | sed 's/\.json$//' | sort)
 	parallel --halt now,fail=1 --line-buffer extract_font_names_from_pkg {} ::: "${all_pkgs[@]}"
 
 	for pkg in "${all_pkgs[@]}"; do
