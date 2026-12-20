@@ -47,8 +47,6 @@ This project is a port of the most excellent Arch Linux AUR packages [ttf-ms-win
 }
 ```
 
-**Important:** Do not set `nix-ttf-ms-win11-auto.inputs.nixpkgs.follows = "nixpkgs"` in your flake inputs. As of writing, the `httpdirfs` package (which is required by the extraction VM to mount the ISO) is broken in the _stable_ Nix channel; if your flake follows a `nixpkgs` that resolves to the stable channel (via `follows`), build will pick up the broken `httpdirfs` and fail.
-
 ### With `nix-profile`
 
 ```bash
