@@ -32,9 +32,8 @@ This project is a port of the most excellent Arch Linux AUR packages [ttf-ms-win
       system = "x86_64-linux";
       modules = [
         ({pkgs, ...}: {
-          # Allow unfree packages is required for these fonts.
-          nixpkgs.config.allowUnfree = true;
-
+          # The fonts are unfree, but packages taken from the flake like this
+          # don't need nixpkgs.config.allowUnfree.
           fonts.packages = with nix-ttf-ms-win11-auto.packages.${pkgs.system}; [
             ttf-ms-win11-auto
             ttf-ms-win11-fod-auto-paneuropean
@@ -88,7 +87,17 @@ with an `allowUnfreePredicate` that accepts their names:
 If you list the names one by one instead, also list the source the fonts are
 copied from: `ttf-ms-win11-auto-source` for the `ttf-ms-win11-auto*` packages,
 `ttf-ms-win11-fod-auto-source` for the `ttf-ms-win11-fod-auto-*` packages, and
-both for `ttf-ms-win11-auto-all`.
+both for `ttf-ms-win11-auto-all`. For example:
+
+```nix
+{lib, ...}: {
+  nixpkgs.config.allowUnfreePredicate = pkg:
+    builtins.elem (lib.getName pkg) [
+      "ttf-ms-win11-auto"
+      "ttf-ms-win11-auto-source" # the fonts are copied from this
+    ];
+}
+```
 
 (Before this was changed, the overlay used its own nixpkgs with `allowUnfree`
 set, so it worked without this setting.)
