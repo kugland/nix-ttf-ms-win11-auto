@@ -85,6 +85,11 @@ with an `allowUnfreePredicate` that accepts their names:
 }
 ```
 
+If you list the names one by one instead, also list the source the fonts are
+copied from: `ttf-ms-win11-auto-source` for the `ttf-ms-win11-auto*` packages,
+`ttf-ms-win11-fod-auto-source` for the `ttf-ms-win11-fod-auto-*` packages, and
+both for `ttf-ms-win11-auto-all`.
+
 (Before this was changed, the overlay used its own nixpkgs with `allowUnfree`
 set, so it worked without this setting.)
 
