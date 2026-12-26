@@ -201,6 +201,20 @@ test_new_version() {
     [[ $(built "$ALL") -ge 1 ]] || fail "$ALL was not built"
 }
 
+# The source is rebuilt when upstream changes what it extracts, even if the
+# version stays the same.
+test_metadata_changed() {
+    finished
+    sed -i 's/^_korean=.*/_korean=(malgunbd.ttf malgun.ttf)/' "fixtures/$AUTO"
+    run update || fail "update failed"
+    all_hashes_right
+    eq files "$(jq -c '.files | sort' "pkgs/$AUTO-korean.json")" '["malgun.ttf","malgunbd.ttf"]'
+    eq "builds of $AUTO-source" "$(built "$AUTO-source")" 1
+    eq "builds of $AUTO" "$(built "$AUTO")" 0
+    eq "builds of $FOD-source" "$(built "$FOD-source")" 0
+    [[ $(built "$ALL") -ge 1 ]] || fail "$ALL was not built"
+}
+
 test_package_gone() {
     finished
     sed -i -e 's/{-hans,-hant}/-hans/' -e "/^package_$FOD-hant/,/^}/d" "fixtures/$FOD"
@@ -296,8 +310,8 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 pids=()
-for test in fresh unchanged package_hash_missing new_version package_gone reformatted_function \
-    function_missing resume nested_mismatch unparsable force; do
+for test in fresh unchanged package_hash_missing new_version metadata_changed package_gone \
+    reformatted_function function_missing resume nested_mismatch unparsable force; do
     (run_test "$test") >"$TMP/$test.result" 2>&1 &
     pids+=($!)
 done

@@ -87,6 +87,15 @@ read_pkg_metadata() (
         --argjson files "$(printf '%s\n' "${files[@]}" | sort | jq -R . | jq -s .)"
 )
 
+# same_metadata PKG METADATA: whether pkgs/PKG.json already has this metadata.
+# The order of the files does not matter; it depends on the locale.
+same_metadata() {
+    [[ -f pkgs/$1.json ]] || return 1
+    jq -e --argjson new "$2" '
+        def normalize: del(.outputHash, .fontNames) | .files |= sort;
+        normalize == ($new | normalize)' <"pkgs/$1.json" >/dev/null
+}
+
 # get_output_hash PKG: builds a package whose hash is empty and prints the hash
 # Nix reports. A mismatch in one of its dependencies is a failure.
 get_output_hash() {
@@ -137,7 +146,7 @@ export -f names_job
 update_repo() {
     local repo="$1"
     local source_pkg="$repo-source"
-    local package_list pkg file version hash names results
+    local package_list pkg file hash names results
     local source_stale=""
     local stale=() gone=()
     local -A metadata=()
@@ -148,8 +157,7 @@ update_repo() {
     package_list="$(list_repo_packages "$repo")"
     for pkg in $package_list; do
         metadata[$pkg]="$(read_pkg_metadata "$repo" "$pkg")"
-        version="$(jq -r .version <<<"${metadata[$pkg]}")"
-        if [[ $(get_json "pkgs/$pkg.json" version) != "$version" ]]; then
+        if ! same_metadata "$pkg" "${metadata[$pkg]}"; then
             stale+=("$pkg")
             source_stale=1
         elif [[ -z $(get_json "pkgs/$pkg.json" outputHash) || -z $(get_json "pkgs/$pkg.json" fontNames) ]]; then
