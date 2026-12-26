@@ -31,7 +31,7 @@ export -f update_json
 
 get_pkg_prop() {
 	test -f "pkgs/$1.json" || printf '%s' '{}' >"pkgs/$1.json"
-    jq -r --arg prop "$2" '.[$prop]' <"pkgs/$1.json"
+    jq -r --arg prop "$2" '.[$prop] // ""' <"pkgs/$1.json"
 }
 export -f get_pkg_prop
 
