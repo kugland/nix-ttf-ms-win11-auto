@@ -43,4 +43,12 @@ pkgs.vmTools.runInLinuxVM
     # Extract fonts from the archive
     mkdir -p $out/share/fonts/truetype
     7z e -aoa -o"$out/share/fonts/truetype" "mnt/iso/${archive}" ${lib.escapeShellArgs (map (file: "${parentDir}${file}") files)}
+
+    # 7z succeeds even if some of the files are not in the archive
+    for file in ${lib.escapeShellArgs files}; do
+      if [ ! -e "$out/share/fonts/truetype/$file" ]; then
+        echo "${pkgName}: $file not found in the archive" >&2
+        exit 1
+      fi
+    done
   '')
