@@ -69,6 +69,8 @@ EOF
 write_fixtures() {
     mkdir fixtures
     cat >"fixtures/$AUTO" <<'EOF'
+pkgbase=ttf-ms-win11-auto
+pkgname=($pkgbase{,-korean})
 pkgver=10.0
 pkgrel=1
 _iso="https://example.invalid/auto.iso"
@@ -86,6 +88,8 @@ package_ttf-ms-win11-auto-korean() {
 }
 EOF
     cat >"fixtures/$FOD" <<'EOF'
+pkgbase=ttf-ms-win11-fod-auto
+pkgname=($pkgbase{-hans,-hant})
 pkgver=26100.1
 pkgrel=1
 _iso="https://example.invalid/fod.iso"
@@ -199,11 +203,32 @@ test_new_version() {
 
 test_package_gone() {
     finished
-    sed -i "/^package_$FOD-hant/,/^}/d" "fixtures/$FOD"
+    sed -i -e 's/{-hans,-hant}/-hans/' -e "/^package_$FOD-hant/,/^}/d" "fixtures/$FOD"
     run update || fail "update failed"
     [[ ! -e pkgs/$FOD-hant.json ]] || fail "the JSON file is still there"
     eq "builds of $FOD-source" "$(built "$FOD-source")" 1
     ! grep -qF -- "$FOD-hant" README.md || fail "the README still lists the package"
+}
+
+# Packages come from pkgname, so the layout of their functions does not matter.
+test_reformatted_function() {
+    finished
+    local before
+    before="$(snapshot)"
+    sed -i "s/^package_$AUTO-korean() {$/& # Korean/" "fixtures/$AUTO"
+    grep -q '# Korean' "fixtures/$AUTO" || fail "the fixture did not change"
+    run update || fail "update failed"
+    eq files "$(snapshot)" "$before"
+}
+
+# A package that is listed but has no function is an error, not a removal.
+test_function_missing() {
+    finished
+    local before
+    before="$(snapshot)"
+    sed -i "/^package_$AUTO-korean/,/^}/d" "fixtures/$AUTO"
+    ! run update || fail "update succeeded"
+    eq files "$(snapshot)" "$before"
 }
 
 test_resume() {
@@ -271,8 +296,8 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 pids=()
-for test in fresh unchanged package_hash_missing new_version package_gone resume \
-    nested_mismatch unparsable force; do
+for test in fresh unchanged package_hash_missing new_version package_gone reformatted_function \
+    function_missing resume nested_mismatch unparsable force; do
     (run_test "$test") >"$TMP/$test.result" 2>&1 &
     pids+=($!)
 done

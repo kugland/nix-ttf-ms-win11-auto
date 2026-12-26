@@ -40,15 +40,20 @@ get_json() {
     jq -r --arg key "$2" '.[$key] // "" | if . == [] then "" else . end' <"$1"
 }
 
-list_repo_packages() {
-    local packages
-    packages="$(sed -Ene 's/^[[:blank:]]*package_(ttf-ms-win11-[^[:blank:]]+)[[:blank:]]*\(\)[[:blank:]]*\{?$/\1/p' "upstream/$1/PKGBUILD")"
-    if [[ -z $packages ]]; then
+# list_repo_packages REPO: prints the package names, one per line. Runs in a
+# subshell, with default shell options, because it sources the PKGBUILD.
+list_repo_packages() (
+    set +eu
+    IFS=$' \t\n'
+    pkgname=()
+    # shellcheck disable=SC1090
+    source "upstream/$1/PKGBUILD" >/dev/null
+    if [[ -z ${pkgname[0]} ]]; then
         echo "❌ $1: No packages found in the PKGBUILD." >&2
-        return 1
+        exit 1
     fi
-    printf '%s\n' "$packages"
-}
+    printf '%s\n' "${pkgname[@]}"
+)
 
 # read_pkg_metadata REPO PKG: prints the package's metadata as JSON. Runs in a
 # subshell, with default shell options, because it sources the PKGBUILD.
