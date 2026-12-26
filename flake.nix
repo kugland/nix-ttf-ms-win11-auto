@@ -43,12 +43,12 @@
         devshells.default = {
           commands = [
             {
-              help = "Update the package definitions in pkgs.json";
+              help = "Update the package definitions in pkgs/*.json";
               name = "update-pkgs";
               command = "${pkgs.bash}/bin/bash ${./.}/update-pkgs.sh update";
             }
             {
-              help = "Force update the package definitions in pkgs.json";
+              help = "Force update the package definitions in pkgs/*.json";
               name = "update-pkgs-force";
               command = "${pkgs.bash}/bin/bash ${./.}/update-pkgs.sh force-update";
             }
